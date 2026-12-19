@@ -2,7 +2,9 @@
 
 import os
 
+import matplotlib.pyplot as plt
 import pandas as pd
+import seaborn as sns
 
 # show all columns of a table in the console instead of hiding some with "..."
 pd.set_option("display.max_columns", None)
@@ -10,6 +12,8 @@ pd.set_option("display.width", 200)
 
 # path to the CSV next to this script, so it works from any folder
 DATASET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diamonds.csv")
+# folder with the saved charts (made from the same data as in the notebook)
+PLOTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plots")
 
 # the dataset, shared by all options; None until option 1 is chosen
 diamonds = None
@@ -18,10 +22,14 @@ diamonds_encoded = None
 # which preprocessing steps are already done
 missing_values_done = False
 other_preprocessing_done = False
+# the encoded dataset with only the selected columns; None until feature engineering is done
+diamonds_selected = None
 
 DIMENSIONS = ['x', 'y', 'z']
 NUMERIC_COLUMNS = ['carat', 'depth', 'table', 'price', 'x', 'y', 'z']
 CATEGORICAL_COLUMNS = ['cut', 'color', 'clarity']
+# columns dropped in feature selection: x, y, z repeat carat, depth and table are not related to the price
+DROPPED_FEATURES = ['x', 'y', 'z', 'depth', 'table']
 
 
 # ================= Dataset =================
@@ -174,6 +182,85 @@ def encode_categories():
     print(diamonds_encoded.head())
 
 
+# ================= Charts =================
+
+def show_plot_image(file_name):
+    """Open a saved chart from the plots folder in a window."""
+    path = os.path.join(PLOTS_DIR, file_name)
+    if not os.path.exists(path):
+        print("Cannot show the chart: file not found:", path)
+        return
+    image = plt.imread(path)
+    height, width = image.shape[:2]
+    plt.figure(figsize=(width / 100, height / 100))
+    plt.imshow(image)
+    plt.axis('off')
+    plt.tight_layout()
+    plt.show()
+
+
+# ================= Feature engineering & selection =================
+
+def is_feature_engineering_done():
+    """Check that feature engineering & selection is done; if not, tell the user which option to choose."""
+    if diamonds_selected is None:
+        print("Cannot run this option: feature engineering & selection is not done yet. "
+              "Please choose 4 -- Feature engineering & selection first.")
+        return False
+    return True
+
+
+def feature_engineering():
+    """Option 4: add price_class, show correlation and covariance, and keep only the selected columns."""
+    global diamonds_selected
+    # feature engineering works on the cleaned and encoded data
+    if not is_dataset_loaded():
+        return
+    if not is_missing_values_done():
+        return
+    if not is_other_preprocessing_done():
+        return
+    if not is_encoding_done():
+        return
+    if diamonds_selected is not None:
+        print("Feature engineering & selection is already done.")
+        print("Selected columns:", list(diamonds_selected.columns))
+        return
+
+    # Engineered feature: price_class = 1 (expensive) if the price is above the median, else 0 (cheap).
+    # The median gives two classes of the same size. price_class is the target for Naive Bayes,
+    # it must not be used to predict the price (data leakage).
+    price_median = diamonds['price'].median()
+    diamonds['price_class'] = (diamonds['price'] > price_median).astype(int)
+    diamonds_encoded['price_class'] = (diamonds_encoded['price'] > price_median).astype(int)
+    print("Added column: price_class (1 if the price is above the median", price_median, "else 0)")
+    print("Share of each class in %:")
+    print((diamonds['price_class'].value_counts(normalize=True) * 100).round(1))
+
+    # Correlation of the numerical features and the price
+    corr_cols = ['carat', 'depth', 'table', 'x', 'y', 'z', 'price']
+    correlation = diamonds[corr_cols].corr()
+    print("\nCorrelation with the price:")
+    print(correlation['price'].drop('price').sort_values(ascending=False).round(3))
+
+    # Conclusion: carat (0.92) and x, y, z (0.88-0.89) are strongly correlated with the price,
+    # and x, y, z repeat carat (about 0.98). depth (-0.01) and table (0.13) are almost unrelated to the price.
+    show_plot_image('correlation_matrix_heatmap.png')
+
+    # Pair plot: every pair of features, colored by price_class. x, y, z are left out because they repeat carat.
+    # Conclusion: carat and price have a strong, roughly linear relationship, bending upwards for heavier stones,
+    # so Linear Regression is a reasonable model; in depth and table the two classes overlap.
+    show_plot_image('pair_plot.png')
+
+    # Feature selection: keep carat and all one-hot columns, drop x, y, z (they repeat carat),
+    # depth and table (no relation to the price). price and price_class stay as the targets.
+    diamonds_selected = diamonds_encoded.drop(columns=DROPPED_FEATURES)
+    print("\nDropped columns:", DROPPED_FEATURES)
+    print("Why dropped: x, y, z repeat carat (about 0.98), depth and table are almost unrelated to the price.")
+    print("\nSelected columns:", list(diamonds_selected.columns))
+    print("Dataset for the models:", diamonds_selected.shape[0], "rows,", diamonds_selected.shape[1], "columns")
+
+
 # ================= Helpers: show menus and read input =================
 
 def input_int(prompt):
@@ -319,7 +406,7 @@ def main():
             case 3:
                 data_preprocessing_menu()
             case 4:
-                print("Feature engineering & selection")
+                feature_engineering()
             case 5:
                 train_model_menu()
             case 6:
