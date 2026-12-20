@@ -25,6 +25,10 @@ diamonds_encoded = None
 # which preprocessing steps are already done
 missing_values_done = False
 other_preprocessing_done = False
+# how many rows each preprocessing step removed, for the summary when a step is chosen again
+zero_rows_removed = 0
+outliers_removed = 0
+duplicates_removed = 0
 # the encoded dataset with only the selected columns; None until feature engineering is done
 diamonds_selected = None
 # training and testing sets (80% / 20%); None until the data is split
@@ -38,6 +42,12 @@ clf = None
 DIMENSIONS = ['x', 'y', 'z']
 NUMERIC_COLUMNS = ['carat', 'depth', 'table', 'price', 'x', 'y', 'z']
 CATEGORICAL_COLUMNS = ['cut', 'color', 'clarity']
+# the biggest weight accepted in Make prediction
+MAX_CARAT = 100
+# levels of the categorical columns, from worst to best
+CUT_LEVELS = ['Fair', 'Good', 'Very Good', 'Premium', 'Ideal']
+COLOR_LEVELS = ['J', 'I', 'H', 'G', 'F', 'E', 'D']
+CLARITY_LEVELS = ['I1', 'SI2', 'SI1', 'VS2', 'VS1', 'VVS2', 'VVS1', 'IF']
 # columns dropped in feature selection: x, y, z repeat carat, depth and table are not related to the price
 DROPPED_FEATURES = ['x', 'y', 'z', 'depth', 'table']
 
@@ -84,7 +94,7 @@ def is_other_preprocessing_done():
     """Check that the ID column, outliers and duplicates are removed; if not, tell the user which option to choose."""
     if not other_preprocessing_done:
         print("Cannot run this option: other preprocessing is not done yet. "
-              "Please choose 3 -- Data preprocessing -> 3 - Other preprocessing first.")
+              "Please choose 3 -- Data preprocessing -> 2 - Other preprocessing first.")
         return False
     return True
 
@@ -93,18 +103,21 @@ def is_encoding_done():
     """Check that the categorical columns are encoded; if not, tell the user which option to choose."""
     if diamonds_encoded is None:
         print("Cannot run this option: the data is not encoded yet. "
-              "Please choose 3 -- Data preprocessing -> 2 - Encoding first.")
+              "Please choose 3 -- Data preprocessing -> 3 - Encoding first.")
         return False
     return True
 
 
 def handle_missing_values():
     """Preprocessing 1: find missing values (NaN and impossible zeros) and remove those rows."""
-    global diamonds, missing_values_done
+    global diamonds, missing_values_done, zero_rows_removed
     if not is_dataset_loaded():
         return
     if missing_values_done:
-        print("Missing values are already handled.")
+        print("Missing values are already handled:")
+        print("- no NaN values in the dataset")
+        print("- removed", zero_rows_removed, "rows with a zero in x, y or z (impossible size)")
+        print("Dataset now:", diamonds.shape[0], "rows,", diamonds.shape[1], "columns")
         return
 
     print("NaN values in the dataset:", diamonds.isnull().sum().sum())
@@ -118,6 +131,7 @@ def handle_missing_values():
 
     diamonds[DIMENSIONS] = diamonds[DIMENSIONS].replace(0, float("nan"))
     diamonds = diamonds.dropna().reset_index(drop=True)
+    zero_rows_removed = len(zero_rows)
     missing_values_done = True
 
     print("\nWhy removed: a diamond cannot have a size of 0 mm, so these values are missing.")
@@ -127,12 +141,16 @@ def handle_missing_values():
 
 
 def other_preprocessing():
-    """Preprocessing 3: drop the ID column, remove outliers in dimensions and duplicate rows."""
-    global diamonds, other_preprocessing_done
+    """Preprocessing 2: drop the ID column, remove outliers in dimensions and duplicate rows."""
+    global diamonds, other_preprocessing_done, outliers_removed, duplicates_removed
     if not is_dataset_loaded():
         return
     if other_preprocessing_done:
-        print("Other preprocessing is already done.")
+        print("Other preprocessing is already done:")
+        print("- dropped the ID column 'Unnamed: 0'")
+        print("- removed", outliers_removed, "outliers (a dimension over 20 mm)")
+        print("- removed", duplicates_removed, "duplicate rows")
+        print("Dataset now:", diamonds.shape[0], "rows,", diamonds.shape[1], "columns")
         return
 
     if 'Unnamed: 0' in diamonds.columns:
@@ -145,10 +163,11 @@ def other_preprocessing():
     print("Why removed: data entry errors, not big diamonds - the heaviest stone (5.01 carat)")
     print("is only 10.74 x 10.54 x 6.98 mm.")
     diamonds = diamonds.drop(outliers.index).reset_index(drop=True)
+    outliers_removed = len(outliers)
 
-    duplicates_count = diamonds.duplicated().sum()
+    duplicates_removed = diamonds.duplicated().sum()
     diamonds = diamonds.drop_duplicates().reset_index(drop=True)
-    print("\nDuplicate rows removed:", duplicates_count)
+    print("\nDuplicate rows removed:", duplicates_removed)
     print("Why removed: identical in all 10 values, most likely the same record entered twice;")
     print("otherwise the same diamond could be in both the training and the testing set.")
 
@@ -157,7 +176,7 @@ def other_preprocessing():
 
 
 def encode_categories():
-    """Preprocessing 2: one-hot encoding of cut, color and clarity (the last preprocessing step)."""
+    """Preprocessing 3: one-hot encoding of cut, color and clarity (the last preprocessing step)."""
     global diamonds_encoded
     if not is_dataset_loaded():
         return
@@ -309,6 +328,65 @@ def train_naive_bayes():
     print("Naive Bayes trained on", len(X_train), "diamonds to predict the class (cheap / expensive).")
 
 
+# ================= Make prediction =================
+
+def input_carat():
+    """Ask for the weight until it is a positive number not bigger than MAX_CARAT."""
+    while True:
+        text = input("Carat: ").replace(',', '.')
+        try:
+            carat = float(text)
+        except ValueError:
+            print("Invalid value: please enter a number, e.g. 0.7")
+            continue
+        if 0 < carat <= MAX_CARAT:
+            return carat
+        print("Invalid value: the carat must be above 0 and not more than", MAX_CARAT)
+
+
+def input_category(name, levels):
+    """Show the levels as a numbered list and ask for a number until it is valid; return the chosen level."""
+    print("\n" + name + " (from worst to best):")
+    for number, level in enumerate(levels, start=1):
+        print(number, "-", level)
+    while True:
+        choice = input_int("Choose " + name + " (1 - " + str(len(levels)) + "): ")
+        if 1 <= choice <= len(levels):
+            return levels[choice - 1]
+        print("Invalid option: please enter a number from 1 to", len(levels))
+
+
+def input_diamond():
+    """Ask for the parameters of a new diamond; return them as a one-row table with the same columns as X_train."""
+    print("\nEnter the parameters of the diamond.")
+    carat = input_carat()
+    cut = input_category("cut", CUT_LEVELS)
+    color = input_category("color", COLOR_LEVELS)
+    clarity = input_category("clarity", CLARITY_LEVELS)
+    print("\nDiamond:", carat, "carat,", cut + ",", "color", color + ",", "clarity", clarity)
+    new_diamond = pd.DataFrame({'carat': [carat], 'cut': [cut], 'color': [color], 'clarity': [clarity]})
+    new_X = pd.get_dummies(new_diamond, columns=CATEGORICAL_COLUMNS, dtype=int)
+    return new_X.reindex(columns=X_train.columns, fill_value=0)
+
+
+def predict_price(new_X):
+    """Prediction 1: the price of the new diamond from Linear Regression."""
+    if not is_linear_regression_trained():
+        return
+    price = lr.predict(new_X)[0]
+    print("Linear Regression: predicted price is", round(price), "$")
+
+
+def predict_class(new_X):
+    """Prediction 2: cheap / expensive and the probability of expensive from Naive Bayes."""
+    if not is_naive_bayes_trained():
+        return
+    price_class = clf.predict(new_X)[0]
+    probability = clf.predict_proba(new_X)[0][1]
+    label = 'expensive' if price_class == 1 else 'cheap'
+    print("Naive Bayes:", label, "(probability of expensive:", str(round(probability, 3)) + ")")
+
+
 # ================= Helpers: show menus and read input =================
 
 def input_int(prompt):
@@ -354,8 +432,8 @@ def show_visualizations_menu():
 def show_data_preprocessing_menu():
     print("\n--- Data preprocessing ---")
     print("1 - Missing values")
-    print("2 - Encoding")
-    print("3 - Other preprocessing (ID column, outliers, duplicates)")
+    print("2 - Other preprocessing (ID column, outliers, duplicates)")
+    print("3 - Encoding")
     print("0 - Back")
 
 
@@ -439,9 +517,9 @@ def data_preprocessing_menu():
             case 1:
                 handle_missing_values()
             case 2:
-                encode_categories()
-            case 3:
                 other_preprocessing()
+            case 3:
+                encode_categories()
             case _:
                 print("Invalid option")
         show_data_preprocessing_menu()
@@ -479,14 +557,18 @@ def evaluate_model_menu():
 
 
 def make_prediction_menu():
+    if lr is None and clf is None:
+        print("Cannot run this option: no model is trained yet. Please choose 5 -- Train model first.")
+        return
+    new_X = input_diamond()
     show_make_prediction_menu()
     command = input_int("Input option: ")
     while command != 0:
         match command:
             case 1:
-                print("Predict price with Linear Regression")
+                predict_price(new_X)
             case 2:
-                print("Predict class with Naive Bayes")
+                predict_class(new_X)
             case _:
                 print("Invalid option")
         show_make_prediction_menu()
