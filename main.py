@@ -289,6 +289,29 @@ def show_train_model_menu():
     print("0 - Back")
 
 
+def show_evaluate_model_menu():
+    print("\n--- Evaluate model ---")
+    print("1 - Linear Regression")
+    print("2 - Naive Bayes")
+    print("0 - Back")
+
+
+def show_make_prediction_menu():
+    print("\n--- Make prediction ---")
+    print("1 - Linear Regression (price)")
+    print("2 - Naive Bayes (cheap / expensive)")
+    print("0 - Back")
+
+
+def show_visualize_results_menu():
+    print("\n--- Visualize results ---")
+    print("1 - Actual vs predicted price")
+    print("2 - Residuals vs predicted price")
+    print("3 - Histogram of residuals")
+    print("4 - Confusion matrix")
+    print("0 - Back")
+
+
 # ================= Submenus =================
 
 def visualizations_menu():
@@ -363,6 +386,55 @@ def train_model_menu():
         command = input_int("Input option: ")
 
 
+def evaluate_model_menu():
+    show_evaluate_model_menu()
+    command = input_int("Input option: ")
+    while command != 0:
+        match command:
+            case 1:
+                print("Evaluate Linear Regression")
+            case 2:
+                print("Evaluate Naive Bayes")
+            case _:
+                print("Invalid option")
+        show_evaluate_model_menu()
+        command = input_int("Input option: ")
+
+
+def make_prediction_menu():
+    show_make_prediction_menu()
+    command = input_int("Input option: ")
+    while command != 0:
+        match command:
+            case 1:
+                print("Predict price with Linear Regression")
+            case 2:
+                print("Predict class with Naive Bayes")
+            case _:
+                print("Invalid option")
+        show_make_prediction_menu()
+        command = input_int("Input option: ")
+
+
+def visualize_results_menu():
+    show_visualize_results_menu()
+    command = input_int("Input option: ")
+    while command != 0:
+        match command:
+            case 1:
+                print("Actual vs predicted price")
+            case 2:
+                print("Residuals vs predicted price")
+            case 3:
+                print("Histogram of residuals")
+            case 4:
+                print("Confusion matrix")
+            case _:
+                print("Invalid option")
+        show_visualize_results_menu()
+        command = input_int("Input option: ")
+
+
 # ================= Main =================
 
 def main():
@@ -381,11 +453,11 @@ def main():
             case 5:
                 train_model_menu()
             case 6:
-                print("Evaluate model")
+                evaluate_model_menu()
             case 7:
-                print("Make prediction")
+                make_prediction_menu()
             case 8:
-                print("Visualize results")
+                visualize_results_menu()
             case _:
                 print("Invalid command")
         show_main_menu()
