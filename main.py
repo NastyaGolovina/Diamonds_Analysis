@@ -37,7 +37,6 @@ DROPPED_FEATURES = ['x', 'y', 'z', 'depth', 'table']
 def load_dataset():
     """Option 1: load the dataset into the global variable and show the first 5 rows."""
     global diamonds
-    # the dataset can be loaded only once, so the preprocessing already done is not lost
     if diamonds is not None:
         print("The dataset is already loaded and cannot be loaded a second time.")
         print(diamonds.head())
@@ -100,8 +99,6 @@ def handle_missing_values():
 
     print("NaN values in the dataset:", diamonds.isnull().sum().sum())
 
-    # A diamond cannot have a weight, percentage, price or size of 0 (or below),
-    # so zeros in the numerical columns are missing values in disguise.
     print("\nZero or negative values in each numerical column:")
     print((diamonds[NUMERIC_COLUMNS] <= 0).sum())
 
@@ -109,15 +106,10 @@ def handle_missing_values():
     print("\nRows removed (at least one of x, y, z is 0):", len(zero_rows))
     print(zero_rows)
 
-    # treat zeros as missing values (NaN) and drop those rows
     diamonds[DIMENSIONS] = diamonds[DIMENSIONS].replace(0, float("nan"))
     diamonds = diamonds.dropna().reset_index(drop=True)
     missing_values_done = True
 
-    # Conclusion: only x, y and z have zeros (20 rows, 0.04% of the data).
-    # We removed these rows instead of filling them with the median: they are too few to matter,
-    # and the median size (~5.7 x 5.7 x 3.5 mm, a ~0.7 carat stone) does not fit these stones
-    # (up to 2.8 carats), so it would break the link between size and price.
     print("\nWhy removed: a diamond cannot have a size of 0 mm, so these values are missing.")
     print("These rows are only 0.04% of the data, and the median size (~0.7 carat stone)")
     print("does not fit these stones (up to 2.8 carats), so we remove them instead of using the median.")
@@ -133,15 +125,10 @@ def other_preprocessing():
         print("Other preprocessing is already done.")
         return
 
-    # Unnamed: 0 is only the row number from the CSV; it carries no information
-    # and would hide duplicates, because every row has a different number.
     if 'Unnamed: 0' in diamonds.columns:
         diamonds = diamonds.drop(columns='Unnamed: 0')
         print("Dropped the ID column 'Unnamed: 0' (row number with no information).")
 
-    # Conclusion: dimensions over 20 mm are data entry errors, not big diamonds:
-    # the heaviest stone (5.01 carat) is only 10.74 x 10.54 x 6.98 mm,
-    # y = 58.9 is a copy of depth, and 31.8 is most likely 3.18 with a misplaced decimal point.
     outliers = diamonds[(diamonds[DIMENSIONS] > 20).any(axis=1)]
     print("\nOutliers removed (a dimension over 20 mm):", len(outliers))
     print(outliers)
@@ -149,8 +136,6 @@ def other_preprocessing():
     print("is only 10.74 x 10.54 x 6.98 mm.")
     diamonds = diamonds.drop(outliers.index).reset_index(drop=True)
 
-    # Conclusion: rows identical in all 10 values (sizes to 0.01 mm and price) are most likely
-    # the same record entered twice; we remove them so the same diamond cannot be in train and test.
     duplicates_count = diamonds.duplicated().sum()
     diamonds = diamonds.drop_duplicates().reset_index(drop=True)
     print("\nDuplicate rows removed:", duplicates_count)
@@ -166,7 +151,6 @@ def encode_categories():
     global diamonds_encoded
     if not is_dataset_loaded():
         return
-    # encoding is the last step: it must be done on the cleaned data
     if not is_missing_values_done():
         return
     if not is_other_preprocessing_done():
@@ -176,7 +160,6 @@ def encode_categories():
         print(diamonds_encoded.head())
         return
 
-    # one 0/1 column for each level: 5 for cut, 7 for color, 8 for clarity
     diamonds_encoded = pd.get_dummies(diamonds, columns=CATEGORICAL_COLUMNS, dtype=int)
     print("One-hot encoding done:", diamonds_encoded.shape[0], "rows,", diamonds_encoded.shape[1], "columns")
     print(diamonds_encoded.head())
@@ -213,7 +196,6 @@ def is_feature_engineering_done():
 def feature_engineering():
     """Option 4: add price_class, show correlation and covariance, and keep only the selected columns."""
     global diamonds_selected
-    # feature engineering works on the cleaned and encoded data
     if not is_dataset_loaded():
         return
     if not is_missing_values_done():
@@ -227,9 +209,6 @@ def feature_engineering():
         print("Selected columns:", list(diamonds_selected.columns))
         return
 
-    # Engineered feature: price_class = 1 (expensive) if the price is above the median, else 0 (cheap).
-    # The median gives two classes of the same size. price_class is the target for Naive Bayes,
-    # it must not be used to predict the price (data leakage).
     price_median = diamonds['price'].median()
     diamonds['price_class'] = (diamonds['price'] > price_median).astype(int)
     diamonds_encoded['price_class'] = (diamonds_encoded['price'] > price_median).astype(int)
@@ -237,23 +216,15 @@ def feature_engineering():
     print("Share of each class in %:")
     print((diamonds['price_class'].value_counts(normalize=True) * 100).round(1))
 
-    # Correlation of the numerical features and the price
     corr_cols = ['carat', 'depth', 'table', 'x', 'y', 'z', 'price']
     correlation = diamonds[corr_cols].corr()
     print("\nCorrelation with the price:")
     print(correlation['price'].drop('price').sort_values(ascending=False).round(3))
 
-    # Conclusion: carat (0.92) and x, y, z (0.88-0.89) are strongly correlated with the price,
-    # and x, y, z repeat carat (about 0.98). depth (-0.01) and table (0.13) are almost unrelated to the price.
     show_plot_image('correlation_matrix_heatmap.png')
 
-    # Pair plot: every pair of features, colored by price_class. x, y, z are left out because they repeat carat.
-    # Conclusion: carat and price have a strong, roughly linear relationship, bending upwards for heavier stones,
-    # so Linear Regression is a reasonable model; in depth and table the two classes overlap.
     show_plot_image('pair_plot.png')
 
-    # Feature selection: keep carat and all one-hot columns, drop x, y, z (they repeat carat),
-    # depth and table (no relation to the price). price and price_class stay as the targets.
     diamonds_selected = diamonds_encoded.drop(columns=DROPPED_FEATURES)
     print("\nDropped columns:", DROPPED_FEATURES)
     print("Why dropped: x, y, z repeat carat (about 0.98), depth and table are almost unrelated to the price.")
