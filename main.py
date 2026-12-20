@@ -5,6 +5,9 @@ import os
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
 
 # show all columns of a table in the console instead of hiding some with "..."
 pd.set_option("display.max_columns", None)
@@ -24,6 +27,13 @@ missing_values_done = False
 other_preprocessing_done = False
 # the encoded dataset with only the selected columns; None until feature engineering is done
 diamonds_selected = None
+# training and testing sets (80% / 20%); None until the data is split
+X_train = X_test = None
+Y_price_train = Y_price_test = None
+Y_class_train = Y_class_test = None
+# trained models; None until they are trained
+lr = None
+clf = None
 
 DIMENSIONS = ['x', 'y', 'z']
 NUMERIC_COLUMNS = ['carat', 'depth', 'table', 'price', 'x', 'y', 'z']
@@ -232,6 +242,73 @@ def feature_engineering():
     print("Dataset for the models:", diamonds_selected.shape[0], "rows,", diamonds_selected.shape[1], "columns")
 
 
+# ================= Train model =================
+
+def is_split_done():
+    """Check that the data is split into training and testing sets (no message)."""
+    return X_train is not None
+
+
+def split_data():
+    """Split the selected data into training (80%) and testing (20%) sets, the same split for both models."""
+    global X_train, X_test, Y_price_train, Y_price_test, Y_class_train, Y_class_test
+    if not is_feature_engineering_done():
+        return
+    X = diamonds_selected.drop(columns=['price', 'price_class'])
+    Y_price = diamonds_selected['price']
+    Y_class = diamonds_selected['price_class']
+    X_train, X_test, Y_price_train, Y_price_test, Y_class_train, Y_class_test = train_test_split(
+        X, Y_price, Y_class, test_size=0.2, random_state=42)
+    print("Data split into training (" + str(len(X_train)) + " rows) and testing ("
+          + str(len(X_test)) + " rows) sets, 80% / 20%.")
+
+
+def is_linear_regression_trained():
+    """Check that Linear Regression is trained; if not, tell the user which option to choose."""
+    if lr is None:
+        print("Cannot run this option: Linear Regression is not trained yet. "
+              "Please choose 5 -- Train model -> 1 - Linear Regression first.")
+        return False
+    return True
+
+
+def is_naive_bayes_trained():
+    """Check that Naive Bayes is trained; if not, tell the user which option to choose."""
+    if clf is None:
+        print("Cannot run this option: Naive Bayes is not trained yet. "
+              "Please choose 5 -- Train model -> 2 - Naive Bayes first.")
+        return False
+    return True
+
+
+def train_linear_regression():
+    """Train model 1: Linear Regression predicts the price."""
+    global lr
+    if not is_feature_engineering_done():
+        return
+    if lr is not None:
+        print("Linear Regression is already trained.")
+        return
+    if not is_split_done():
+        split_data()
+    lr = LinearRegression().fit(X_train, Y_price_train)
+    print("Linear Regression trained on", len(X_train), "diamonds to predict the price.")
+
+
+def train_naive_bayes():
+    """Train model 2: Naive Bayes predicts price_class (0 = cheap, 1 = expensive)."""
+    global clf
+    if not is_feature_engineering_done():
+        return
+    if clf is not None:
+        print("Naive Bayes is already trained.")
+        return
+    if not is_split_done():
+        split_data()
+    clf = GaussianNB().fit(X_train, Y_class_train)
+    print("Naive Bayes trained on", len(X_train), "diamonds to predict the class (cheap / expensive).")
+
+
 # ================= Helpers: show menus and read input =================
 
 def input_int(prompt):
@@ -377,9 +454,9 @@ def train_model_menu():
     while command != 0:
         match command:
             case 1:
-                print("Linear Regression")
+                train_linear_regression()
             case 2:
-                print("Naive Bayes")
+                train_naive_bayes()
             case _:
                 print("Invalid option")
         show_train_model_menu()
