@@ -387,6 +387,53 @@ def predict_class(new_X):
     print("Naive Bayes:", label, "(probability of expensive:", str(round(probability, 3)) + ")")
 
 
+# ================= Visualize results =================
+
+def show_actual_vs_predicted():
+    """Result chart 1: real prices of the test set against the prices predicted by Linear Regression."""
+    if not is_linear_regression_trained():
+        return
+    print("Actual vs predicted price (Linear Regression, test set)")
+    print("- Each point is one diamond. The red line is a perfect prediction.")
+    print("- Most points are close to the line, so the model follows the general trend.")
+    print("- For expensive diamonds the points are more spread out, and many prices are predicted too low.")
+    print("- Some of the cheapest diamonds get a price below 0, which is not possible in real life.")
+    show_plot_image('actual_vs_predicted.png')
+
+
+def show_residuals_vs_predicted():
+    """Result chart 2: errors of Linear Regression against the predicted prices."""
+    if not is_linear_regression_trained():
+        return
+    print("Residuals vs predicted price (Linear Regression, test set)")
+    print("- Residual = real price - predicted price. The red line means no error.")
+    print("- The errors get bigger for expensive diamonds.")
+    print("- The points form a curve, not an even band around 0: the price does not grow in a straight line with carat.")
+    show_plot_image('residuals_vs_predicted.png')
+
+
+def show_residuals_histogram():
+    """Result chart 3: how often each size of error happens in Linear Regression."""
+    if not is_linear_regression_trained():
+        return
+    print("Histogram of residuals (Linear Regression, test set)")
+    print("- Most errors are close to 0.")
+    print("- The histogram is not symmetric: there are more big positive errors (price predicted too low),")
+    print("  but the few biggest errors are negative (price predicted much too high).")
+    show_plot_image('residuals_histogram.png')
+
+
+def show_confusion_matrix():
+    """Result chart 4: right and wrong classes predicted by Naive Bayes."""
+    if not is_naive_bayes_trained():
+        return
+    print("Confusion matrix (Naive Bayes, test set)")
+    print("- Rows are the real classes, columns are the predicted classes. The diagonal shows the right answers.")
+    print("- The model gets about 86% of the diamonds right.")
+    print("- 868 cheap diamonds were called expensive, and 622 expensive diamonds were called cheap.")
+    show_plot_image('confusion_matrix.png')
+
+
 # ================= Helpers: show menus and read input =================
 
 def input_int(prompt):
@@ -581,13 +628,13 @@ def visualize_results_menu():
     while command != 0:
         match command:
             case 1:
-                print("Actual vs predicted price")
+                show_actual_vs_predicted()
             case 2:
-                print("Residuals vs predicted price")
+                show_residuals_vs_predicted()
             case 3:
-                print("Histogram of residuals")
+                show_residuals_histogram()
             case 4:
-                print("Confusion matrix")
+                show_confusion_matrix()
             case _:
                 print("Invalid option")
         show_visualize_results_menu()
