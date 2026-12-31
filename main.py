@@ -3,9 +3,12 @@
 import os
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.linear_model import LinearRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
 
@@ -77,6 +80,92 @@ def is_dataset_loaded():
         print("Cannot run this option: the dataset is not loaded. Please choose 1 -- Load dataset first.")
         return False
     return True
+
+
+# ================= Data exploration =================
+
+def basic_statistics():
+    """Exploration 1: summary, correlation, covariance, mean price by category and skewness."""
+    if not is_dataset_loaded():
+        return
+    print("Rows and columns:", diamonds.shape)
+    print("\nSummary of the numerical columns:")
+    print(diamonds[NUMERIC_COLUMNS].describe().round(2))
+    print("\nCorrelation:")
+    print(diamonds[NUMERIC_COLUMNS].corr().round(2))
+    print("\nCovariance:")
+    print(diamonds[NUMERIC_COLUMNS].cov().round(2))
+    for column in CATEGORICAL_COLUMNS:
+        print("\nMean price and carat by " + column + ":")
+        print(diamonds.groupby(column)[['price', 'carat']].mean().round(2))
+    print("\nMean price:", round(diamonds['price'].mean(), 2), "$")
+    print("Median price:", diamonds['price'].median(), "$")
+    print("Skewness of price:", round(diamonds['price'].skew(), 2))
+    print("\nConclusions:")
+    print("- Carat has the strongest correlation with the price (0.92).")
+    print("- The mean price is above the median and the skewness is positive: a few expensive diamonds pull the mean up.")
+    print("- Ideal diamonds are cheaper on average than Fair ones, because they are smaller.")
+
+
+def show_histograms():
+    """Visualization 1: histograms of price and carat."""
+    if not is_dataset_loaded():
+        return
+    print("Most diamonds are small and cheap; a few expensive ones make a long tail to the right.")
+    show_plot_image('histogram_price.png')
+    show_plot_image('histogram_carat.png')
+
+
+def show_boxplots():
+    """Visualization 2: boxplots of price by cut, color and clarity."""
+    if not is_dataset_loaded():
+        return
+    print("Every category has many expensive diamonds above the whiskers.")
+    show_plot_image('boxplot_cut.png')
+    show_plot_image('boxplot_color.png')
+    show_plot_image('boxplot_clarity.png')
+
+
+def show_correlation_matrix():
+    """Visualization 3: heatmap of the correlation between the numerical columns."""
+    if not is_dataset_loaded():
+        return
+    print("Carat has the strongest correlation with the price (0.92).")
+    show_plot_image('correlation_matrix.png')
+
+
+def show_bar_cut_price():
+    """Visualization 4: mean price by cut."""
+    if not is_dataset_loaded():
+        return
+    print("Ideal diamonds have the lowest mean price, because they are smaller on average.")
+    show_plot_image('bar_cut_price.png')
+
+
+def show_scatter_carat_price():
+    """Visualization 5: scatter plot of carat and price."""
+    if not is_dataset_loaded():
+        return
+    print("The price rises with carat, in a curve, and varies more for heavier diamonds.")
+    show_plot_image('scatter_carat_price.png')
+
+
+def show_pie_clarity():
+    """Visualization 6: share of diamonds in each clarity level."""
+    if not is_dataset_loaded():
+        return
+    print("SI1 and VS2 are the most common clarity levels; I1 and IF are the rarest.")
+    show_plot_image('pie_clarity.png')
+
+
+def show_bar_color_price():
+    """Visualization 7: mean price by color."""
+    if not is_dataset_loaded():
+        return
+    print("Color J (the worst) has the highest mean price, because these diamonds are heavier on average.")
+    show_plot_image('bar_color_price.png')
+
+
 
 
 # ================= Data preprocessing =================
@@ -328,6 +417,44 @@ def train_naive_bayes():
     print("Naive Bayes trained on", len(X_train), "diamonds to predict the class (cheap / expensive).")
 
 
+# ================= Evaluate model =================
+
+def evaluate_linear_regression():
+    """Evaluation 1: MAE, RMSE and R2 of Linear Regression on the test set."""
+    if not is_linear_regression_trained():
+        return
+    predictions = lr.predict(X_test)
+    mae = mean_absolute_error(Y_price_test, predictions)
+    rmse = np.sqrt(mean_squared_error(Y_price_test, predictions))
+    r2 = r2_score(Y_price_test, predictions)
+    print("Linear Regression (test set)")
+    print("MAE: ", round(mae, 2), "$")
+    print("RMSE:", round(rmse, 2), "$")
+    print("R2:  ", round(r2, 3))
+    print("\nConclusions:")
+    print("- MAE: on average the predicted price is wrong by this amount.")
+    print("- RMSE is higher than MAE, so there are some big errors, mostly for expensive diamonds.")
+    print("- R2: the share of the price variation explained by the model (1 is perfect).")
+
+
+def evaluate_naive_bayes():
+    """Evaluation 2: accuracy, classification report and confusion matrix of Naive Bayes on the test set."""
+    if not is_naive_bayes_trained():
+        return
+    predictions = clf.predict(X_test)
+    print("Naive Bayes (test set)")
+    print("Accuracy:", round(accuracy_score(Y_class_test, predictions), 3))
+    print("\nClassification report:")
+    print(classification_report(Y_class_test, predictions, target_names=['cheap', 'expensive']))
+    print("Confusion matrix (rows = real class, columns = predicted class):")
+    print(pd.DataFrame(confusion_matrix(Y_class_test, predictions),
+                       index=['real cheap', 'real expensive'],
+                       columns=['predicted cheap', 'predicted expensive']))
+    print("\nConclusions:")
+    print("- The two classes have the same size, so random guessing would give about 0.5 accuracy.")
+    print("- The model finds expensive diamonds a little better than cheap ones (higher recall).")
+
+
 # ================= Make prediction =================
 
 def input_carat():
@@ -522,19 +649,19 @@ def visualizations_menu():
     while command != 0:
         match command:
             case 1:
-                print("Histograms")
+                show_histograms()
             case 2:
-                print("Boxplots")
+                show_boxplots()
             case 3:
-                print("Correlation matrix")
+                show_correlation_matrix()
             case 4:
-                print("Bar chart cut - price")
+                show_bar_cut_price()
             case 5:
-                print("Scatter plot carat - price")
+                show_scatter_carat_price()
             case 6:
-                print("Pie chart clarity")
+                show_pie_clarity()
             case 7:
-                print("Bar chart color - price")
+                show_bar_color_price()
             case _:
                 print("Invalid option")
         show_visualizations_menu()
@@ -547,7 +674,7 @@ def data_exploration_menu():
     while command != 0:
         match command:
             case 1:
-                print("Basic statistics")
+                basic_statistics()
             case 2:
                 visualizations_menu()
             case _:
@@ -594,9 +721,9 @@ def evaluate_model_menu():
     while command != 0:
         match command:
             case 1:
-                print("Evaluate Linear Regression")
+                evaluate_linear_regression()
             case 2:
-                print("Evaluate Naive Bayes")
+                evaluate_naive_bayes()
             case _:
                 print("Invalid option")
         show_evaluate_model_menu()
