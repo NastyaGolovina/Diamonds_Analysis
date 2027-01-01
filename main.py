@@ -367,6 +367,10 @@ def split_data():
     Y_class = diamonds_selected['price_class']
     X_train, X_test, Y_price_train, Y_price_test, Y_class_train, Y_class_test = train_test_split(
         X, Y_price, Y_class, test_size=0.2, random_state=42)
+
+
+def show_split():
+    """Show the size of the training and testing sets (the same split for both models)."""
     print("Data split into training (" + str(len(X_train)) + " rows) and testing ("
           + str(len(X_test)) + " rows) sets, 80% / 20%.")
 
@@ -399,6 +403,7 @@ def train_linear_regression():
         return
     if not is_split_done():
         split_data()
+    show_split()
     lr = LinearRegression().fit(X_train, Y_price_train)
     print("Linear Regression trained on", len(X_train), "diamonds to predict the price.")
 
@@ -413,6 +418,7 @@ def train_naive_bayes():
         return
     if not is_split_done():
         split_data()
+    show_split()
     clf = GaussianNB().fit(X_train, Y_class_train)
     print("Naive Bayes trained on", len(X_train), "diamonds to predict the class (cheap / expensive).")
 
